@@ -1,0 +1,42 @@
+Take a block of html code looking like this:
+```
+
+<a data-flickr-embed="true"
+
+    href="https://www.flickr.com/photos/resumeownnavigation/55209078169/in/dateposted-public/"
+    title="26-04-15-gus-charlie-espresso-update-DSC_2216">
+
+        <img
+            src="https://live.staticflickr.com/65535/55209078169_d2a45324be_k.jpg"
+            width="2048"
+            height="1365"
+            alt="26-04-15-gus-charlie-espresso-update-DSC_2216"
+            />
+
+</a>
+<script async src="//embedr.flickr.com/assets/client-code.js" charset="utf-8"></script>
+
+```
+extract the flicker image url: `src="https://live.staticflickr.com/65535/55209078169_d2a45324be_k.jpg"`
+
+and use to build an blogger code snippet for an image using the image url from flckr
+we extracted in previous step:
+
+```
+<div class="separator" style="clear: both;">
+    <a href="https://live.staticflickr.com/65535/55209078169_d2a45324be_k.jpg"
+        style="display: block; padding: 1em 0px; text-align: center;"
+        title="Gus and Charlie 26-04-15-gus-charlie-espresso-update-DSC_2216">
+            <img alt="Gus and Charlie 26-04-15-gus-charlie-espresso-update-DSC_2216"
+                border="0" data-original-height="1365"
+                data-original-width="2048"
+                src="https://live.staticflickr.com/65535/55209078169_d2a45324be_k.jpg" width="600" />
+    </a>
+</div>
+```
+What i need to be able to do copy and paste the flckr code snipper, get it transformed
+into a blogger code snippet that I can in turn copy and paste into my blogger post.
+
+Create whatever artifacts you need to do this. For now I'd like to have this on a single screen
+or page.
+
