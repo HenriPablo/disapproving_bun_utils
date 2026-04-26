@@ -43,6 +43,9 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
   final TextEditingController _outputController = TextEditingController();
   final TextEditingController _titleOverrideController =
       TextEditingController();
+  final TextEditingController _altOverrideController = TextEditingController();
+  final FocusNode _titleFocusNode = FocusNode();
+  final FocusNode _altFocusNode = FocusNode();
   final TextEditingController _widthController = TextEditingController(
     text: '600',
   );
@@ -50,14 +53,93 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
   String? _statusMessage;
   bool _statusIsError = false;
   String? _extractedImageUrl;
+  bool _titleEditedByUser = false;
+  bool _altEditedByUser = false;
+  bool _suppressOverrideEditTracking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _inputController.addListener(_onInputChanged);
+    _titleOverrideController.addListener(_onTitleOverrideChanged);
+    _altOverrideController.addListener(_onAltOverrideChanged);
+    _titleFocusNode.addListener(_onOverrideFieldFocusChanged);
+    _altFocusNode.addListener(_onOverrideFieldFocusChanged);
+  }
 
   @override
   void dispose() {
+    _inputController.removeListener(_onInputChanged);
+    _titleOverrideController.removeListener(_onTitleOverrideChanged);
+    _altOverrideController.removeListener(_onAltOverrideChanged);
+    _titleFocusNode.removeListener(_onOverrideFieldFocusChanged);
+    _altFocusNode.removeListener(_onOverrideFieldFocusChanged);
     _inputController.dispose();
     _outputController.dispose();
     _titleOverrideController.dispose();
+    _altOverrideController.dispose();
+    _titleFocusNode.dispose();
+    _altFocusNode.dispose();
     _widthController.dispose();
     super.dispose();
+  }
+
+  void _onInputChanged() {
+    _tryAutofillOverridesFromInput();
+  }
+
+  void _onTitleOverrideChanged() {
+    if (_suppressOverrideEditTracking) {
+      return;
+    }
+    _titleEditedByUser = true;
+  }
+
+  void _onAltOverrideChanged() {
+    if (_suppressOverrideEditTracking) {
+      return;
+    }
+    _altEditedByUser = true;
+  }
+
+  void _onOverrideFieldFocusChanged() {
+    if (_titleFocusNode.hasFocus || _altFocusNode.hasFocus) {
+      _tryAutofillOverridesFromInput();
+    }
+  }
+
+  void _setOverrideControllerText(
+    TextEditingController controller,
+    String value,
+  ) {
+    if (controller.text == value) {
+      return;
+    }
+    _suppressOverrideEditTracking = true;
+    controller.text = value;
+    _suppressOverrideEditTracking = false;
+  }
+
+  void _tryAutofillOverridesFromInput() {
+    final input = _inputController.text.trim();
+    if (input.isEmpty) {
+      return;
+    }
+
+    try {
+      final extracted = _extractFromFlickrSnippet(input);
+      final currentTitle = _titleOverrideController.text.trim();
+      final currentAlt = _altOverrideController.text.trim();
+
+      if (!_titleEditedByUser || currentTitle.isEmpty) {
+        _setOverrideControllerText(_titleOverrideController, extracted.title);
+      }
+      if (!_altEditedByUser || currentAlt.isEmpty) {
+        _setOverrideControllerText(_altOverrideController, extracted.alt);
+      }
+    } on FormatException {
+      // Ignore while user is still pasting/typing incomplete HTML.
+    }
   }
 
   void _setStatus(String message, {required bool isError}) {
@@ -72,6 +154,9 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
       _inputController.clear();
       _outputController.clear();
       _titleOverrideController.clear();
+      _altOverrideController.clear();
+      _titleEditedByUser = false;
+      _altEditedByUser = false;
       _statusMessage = null;
       _extractedImageUrl = null;
     });
@@ -92,9 +177,17 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
 
     try {
       final extracted = _extractFromFlickrSnippet(input);
+      if (_titleOverrideController.text.trim().isEmpty) {
+        _titleOverrideController.text = extracted.title;
+      }
+      if (_altOverrideController.text.trim().isEmpty) {
+        _altOverrideController.text = extracted.alt;
+      }
+
       final titleOverride = _titleOverrideController.text.trim();
+      final altOverride = _altOverrideController.text.trim();
       final title = titleOverride.isEmpty ? extracted.title : titleOverride;
-      final alt = titleOverride.isEmpty ? extracted.alt : titleOverride;
+      final alt = altOverride.isEmpty ? extracted.alt : altOverride;
       final snippet = _buildBloggerSnippet(
         imageUrl: extracted.imageUrl,
         title: title,
@@ -157,9 +250,21 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                     width: 320,
                     child: TextField(
                       controller: _titleOverrideController,
+                      focusNode: _titleFocusNode,
                       decoration: const InputDecoration(
-                        labelText: 'Title override (optional)',
-                        hintText: 'Use this for title + alt text',
+                        labelText: 'Title',
+                        hintText: 'Auto-filled from pasted HTML; edit if needed',
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 320,
+                    child: TextField(
+                      controller: _altOverrideController,
+                      focusNode: _altFocusNode,
+                      decoration: const InputDecoration(
+                        labelText: 'Alt',
+                        hintText: 'Auto-filled from pasted HTML; edit if needed',
                       ),
                     ),
                   ),
