@@ -273,7 +273,12 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                 ),
               ],
               const SizedBox(height: 12),
-              // Expanded tells this section to take the remaining vertical space.
+              // This is the "row with the 2 text areas" (on wide screens).
+              // In wide mode below, a Row holds `_buildInputPanel()` and
+              // `_buildOutputPanel()` side-by-side.
+              //
+              // Expanded tells this whole editor section to take remaining
+              // vertical space.
               // Inside it, LayoutBuilder lets us switch UI based on available width:
               // - wide screens: input/output side by side (Row)
               // - narrow screens: input/output stacked (Column)
@@ -283,36 +288,43 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
               // intrinsic size and could cause overflow. Expanded gives them an
               // exact height budget: "fill whatever height is left after widgets
               // above/below are laid out."
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    // `constraints.maxWidth` is the real width this widget gets
-                    // after parent layout is resolved. This is more reliable than
-                    // hard-coding device types because it works for desktop window
-                    // resizing and split-screen too.
-                    final isWide = constraints.maxWidth >= 980;
-                    if (isWide) {
-                      // Wide mode: Row means horizontal layout.
-                      // Each inner Expanded takes 1 flex unit, so input/output
-                      // split the width 50/50 (minus the SizedBox gap).
-                      return Row(
+              //
+              // The editors now use a capped height so they don't dominate the page.
+              // This makes the two text areas roughly half as tall as before.
+              Flexible(
+                fit: FlexFit.loose,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 480),
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      // `constraints.maxWidth` is the real width this widget gets
+                      // after parent layout is resolved. This is more reliable than
+                      // hard-coding device types because it works for desktop window
+                      // resizing and split-screen too.
+                      final isWide = constraints.maxWidth >= 980;
+                      if (isWide) {
+                        // Wide mode: Row means horizontal layout.
+                        // Each inner Expanded takes 1 flex unit, so input/output
+                        // split the width 50/50 (minus the SizedBox gap).
+                        return Row(
+                          children: [
+                            Expanded(child: _buildInputPanel()),
+                            const SizedBox(width: 12),
+                            Expanded(child: _buildOutputPanel()),
+                          ],
+                        );
+                      }
+                      // Narrow mode: Column means vertical layout.
+                      // Again, each inner Expanded gets half of available height.
+                      return Column(
                         children: [
                           Expanded(child: _buildInputPanel()),
-                          const SizedBox(width: 12),
+                          const SizedBox(height: 12),
                           Expanded(child: _buildOutputPanel()),
                         ],
                       );
-                    }
-                    // Narrow mode: Column means vertical layout.
-                    // Again, each inner Expanded gets half of available height.
-                    return Column(
-                      children: [
-                        Expanded(child: _buildInputPanel()),
-                        const SizedBox(height: 12),
-                        Expanded(child: _buildOutputPanel()),
-                      ],
-                    );
-                  },
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -331,6 +343,7 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                   SizedBox(
                     width: 140,
                     child: TextField(
+                      key: const ValueKey<String>('image-width-input'),
                       controller: _widthController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
@@ -342,6 +355,7 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                   SizedBox(
                     width: 320,
                     child: TextField(
+                      key: const ValueKey<String>('title-override-input'),
                       controller: _titleOverrideController,
                       focusNode: _titleFocusNode,
                       decoration: const InputDecoration(
@@ -353,6 +367,7 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                   SizedBox(
                     width: 320,
                     child: TextField(
+                      key: const ValueKey<String>('alt-override-input'),
                       controller: _altOverrideController,
                       focusNode: _altFocusNode,
                       decoration: const InputDecoration(
@@ -368,11 +383,16 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                     label: const Text('Transform'),
                   ),
                   OutlinedButton.icon(
+                    key: const ValueKey<String>('copy-output-button'),
                     onPressed: _copyOutput,
                     icon: const Icon(Icons.content_copy),
                     label: const Text('Copy Output'),
                   ),
-                  TextButton(onPressed: _clearAll, child: const Text('Clear')),
+                  TextButton(
+                    key: const ValueKey<String>('clear-button'),
+                    onPressed: _clearAll,
+                    child: const Text('Clear'),
+                  ),
                 ],
               ),
             ],
