@@ -222,6 +222,17 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Think of this method as a "UI blueprint" that Flutter rebuilds whenever
+    // setState() is called.
+    //
+    // Layout flow from outside -> inside:
+    // 1) Scaffold: page shell (app bar + body)
+    // 2) SafeArea: avoids system UI overlaps (notch, status bar)
+    // 3) Padding: gives the whole content breathing room
+    // 4) Column: stacks major vertical sections in order
+    //
+    // In a Column, children are placed top-to-bottom exactly in this list.
+    // So to move a section lower, you move it lower in this children array.
     return Scaffold(
       appBar: AppBar(title: const Text('Flickr to Blogger Transformer')),
       body: SafeArea(
@@ -230,6 +241,88 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // This status box sits above the editors so errors/success messages
+              // are visible immediately while users are typing.
+              if (_statusMessage != null)
+                Container(
+                  // `double.infinity` means: stretch to the maximum width
+                  // allowed by the parent (the Column in this case).
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _statusIsError
+                        ? Colors.red.withValues(alpha: 0.12)
+                        : Colors.green.withValues(alpha: 0.14),
+                    border: Border.all(
+                      color: _statusIsError ? Colors.red : Colors.green,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(_statusMessage!),
+                ),
+              if (_extractedImageUrl != null) ...[
+                // `...[ ]` is the spread operator in a collection.
+                // It inserts this mini-list of widgets only when URL exists.
+                const SizedBox(height: 10),
+                SelectableText(
+                  'Extracted image URL: $_extractedImageUrl',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+              const SizedBox(height: 12),
+              // Expanded tells this section to take the remaining vertical space.
+              // Inside it, LayoutBuilder lets us switch UI based on available width:
+              // - wide screens: input/output side by side (Row)
+              // - narrow screens: input/output stacked (Column)
+              //
+              // Why wrap in Expanded?
+              // Without Expanded, these big editor panels would try to use their
+              // intrinsic size and could cause overflow. Expanded gives them an
+              // exact height budget: "fill whatever height is left after widgets
+              // above/below are laid out."
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    // `constraints.maxWidth` is the real width this widget gets
+                    // after parent layout is resolved. This is more reliable than
+                    // hard-coding device types because it works for desktop window
+                    // resizing and split-screen too.
+                    final isWide = constraints.maxWidth >= 980;
+                    if (isWide) {
+                      // Wide mode: Row means horizontal layout.
+                      // Each inner Expanded takes 1 flex unit, so input/output
+                      // split the width 50/50 (minus the SizedBox gap).
+                      return Row(
+                        children: [
+                          Expanded(child: _buildInputPanel()),
+                          const SizedBox(width: 12),
+                          Expanded(child: _buildOutputPanel()),
+                        ],
+                      );
+                    }
+                    // Narrow mode: Column means vertical layout.
+                    // Again, each inner Expanded gets half of available height.
+                    return Column(
+                      children: [
+                        Expanded(child: _buildInputPanel()),
+                        const SizedBox(height: 12),
+                        Expanded(child: _buildOutputPanel()),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Controls are now BELOW the two text areas.
+              // Wrap works like a responsive row: items flow to the next line
+              // automatically when horizontal space is limited.
+              //
+              // This is useful here because text fields + buttons have fixed-ish
+              // preferred widths. On smaller windows, Wrap prevents overflow by
+              // moving extra items to a new line.
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -282,56 +375,6 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
                   TextButton(onPressed: _clearAll, child: const Text('Clear')),
                 ],
               ),
-              const SizedBox(height: 12),
-              if (_statusMessage != null)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _statusIsError
-                        ? Colors.red.withValues(alpha: 0.12)
-                        : Colors.green.withValues(alpha: 0.14),
-                    border: Border.all(
-                      color: _statusIsError ? Colors.red : Colors.green,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(_statusMessage!),
-                ),
-              if (_extractedImageUrl != null) ...[
-                const SizedBox(height: 10),
-                SelectableText(
-                  'Extracted image URL: $_extractedImageUrl',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    final isWide = constraints.maxWidth >= 980;
-                    if (isWide) {
-                      return Row(
-                        children: [
-                          Expanded(child: _buildInputPanel()),
-                          const SizedBox(width: 12),
-                          Expanded(child: _buildOutputPanel()),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        Expanded(child: _buildInputPanel()),
-                        const SizedBox(height: 12),
-                        Expanded(child: _buildOutputPanel()),
-                      ],
-                    );
-                  },
-                ),
-              ),
             ],
           ),
         ),
@@ -340,6 +383,8 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
   }
 
   Widget _buildInputPanel() {
+    // Both panel builders return Card -> Padding -> Column so they behave the
+    // same structurally and feel like a matched pair.
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -347,11 +392,20 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // This heading is fixed-height content at the top of the card.
             const Text(
               'Flickr Embed HTML',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
+            // Expanded gives the TextField all remaining card height.
+            // Using expands:true + max/minLines:null makes it behave like
+            // a full-height editor panel instead of a single-line input.
+            //
+            // Practical mental model:
+            // - Expanded: "take leftover height in parent Column"
+            // - expands:true: "TextField should fill its own box"
+            // Combined, the text area stretches to fill the card body.
             Expanded(
               child: TextField(
                 key: const ValueKey<String>('flickr-input'),
@@ -381,6 +435,9 @@ class _FlickrTransformerScreenState extends State<FlickrTransformerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Same structure as input panel so both cards stay visually aligned.
+            // Keeping these parallel makes responsive behavior easier to reason
+            // about and easier to maintain.
             const Text(
               'Blogger Snippet',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
