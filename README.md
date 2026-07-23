@@ -2,6 +2,20 @@
 
 A new Flutter project.
 
+## Development
+
+The project is configured to run on a fixed port for convenience. 
+
+### Web Development Port
+
+When running the project for web, it uses port **8080** by default. This is configured in `web_dev_config.yaml`.
+
+If you are running from the command line, you can simply use:
+```bash
+flutter run -d chrome
+```
+The server will automatically pick up the port from the configuration file.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
